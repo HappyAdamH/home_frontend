@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-Hans" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title data-i18n="page_title">Argo - 你的下一代AI伙伴</title>
+    
+    <!-- Tailwind CSS (Using CDN) -->
+    <script>
+        // Early language setup to prevent title and content flash
+        const initialLang = localStorage.getItem('argo_lang') || 'zh-Hans';
+        document.documentElement.lang = initialLang;
+        if (initialLang === 'en') {
+            document.title = 'Argo - Your Next-Gen AI';
+            // Hide the body initially so the browser doesn't paint the hardcoded Chinese text
+            document.write('<style>body { visibility: hidden; }</style>');
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: { bgDark: '#000000' },
+                    animation: { 'spin-slow': 'spin 10s linear infinite' }
+                }
+            }
+        }
+    </script>
+    
+    <!-- GSAP & ScrollTrigger (Using Staticfile CDN) -->
+    <script src="https://cdn.staticfile.net/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.staticfile.net/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    
+    <!-- Google Fonts (Using loli.net mirror for domestic access) -->
+    <link href="https://fonts.loli.net/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Base styles */
+        html, body {
+            /* background-color: #252734 !important; */
+            background-color: #000000 !important;
+            color: #ffffff !important;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+        
+        /* Preloader */
+        #preloader { transition: opacity 0.8s ease-out, visibility 0.8s; }
+        
+        /* Scroll Progress */
+        #scroll-progress { z-index: 100000; width: 100% !important; transform: scaleX(0); transform-origin: left center; will-change: transform; }
+
+        /* Custom Cursor */
+        .cursor {
+            width: 20px; height: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%; position: fixed; pointer-events: none; z-index: 99999;
+            transition: transform 0.15s ease-out, background-color 0.2s, border-color 0.2s;
+            transform: translate(calc(var(--cx, -50vw) - 50%), calc(var(--cy, -50vh) - 50%)); display: none;
+            left: 0; top: 0;
+            will-change: transform;
+        }
+        @media (pointer: fine) {
+            .cursor { display: block; }
+            body { cursor: none; }
+        }
+        .cursor.hovering {
+            transform: translate(calc(var(--cx, -50vw) - 50%), calc(var(--cy, -50vh) - 50%)) scale(1.8);
+            background-color: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.9);
+        }
+
+        /* Gradient Texts */
+        .text-gradient { background: linear-gradient(135deg, #8052fd 0%, #8052fd 35%, #b8ff03 65%, #b8ff03 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .text-gradient-2 { background: linear-gradient(135deg, #b8ff03 0%, #b8ff03 35%, #8052fd 65%, #8052fd 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(37, 39, 52, 0.4);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transform: translateZ(0);
+            will-change: transform, backdrop-filter;
+        }
+
+        /* Background Orbs */
+        /*
+        .orb { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.4; z-index: -1; pointer-events: none; transform: translateZ(0); will-change: transform; }
+        .orb-1 { width: 250px; height: 250px; background: #8052fd; top: -50px; left: -50px; }
+        .orb-2 { width: 300px; height: 300px; background: #b8ff03; bottom: -100px; right: -100px; }
+        @media (min-width: 768px) {
+            .orb { filter: blur(100px); }
+            .orb-1 { width: 500px; height: 500px; top: -100px; left: -150px; }
+            .orb-2 { width: 600px; height: 600px; bottom: -200px; right: -200px; }
+        }
+        */
+        
+        /* 3D Tilt & Glow Cards */
+        .tilt-card { transform-style: preserve-3d; perspective: 1000px; }
+        .tilt-icon { transform: translateZ(50px); display: inline-block; transition: transform 0.1s; }
+        
+        .glow-card { position: relative; overflow: hidden; }
+        .glow-card::before {
+            content: ''; position: absolute; inset: -2px;
+            background: radial-gradient(600px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(255,255,255,0.1), transparent 40%);
+            opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 0; border-radius: inherit;
+        }
+        .glow-card::after {
+            content: ''; position: absolute; inset: 1px;
+            background: rgba(0, 0, 0, 0.8);
+            border-radius: inherit; z-index: 0; pointer-events: none;
+        }
+        .glow-card:hover::before { opacity: 1; }
+        .glow-card > * { position: relative; z-index: 1; }
+
+        /* Dynamic Borders */
+        .animated-border {
+            position: absolute; inset: 0; border-radius: inherit;
+            padding: 2px;
+            background: linear-gradient(90deg, transparent 50%, rgba(59, 130, 246, 0.5) 50%, transparent);
+            background-size: 200% 100%;
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            opacity: 0; transition: opacity 0.5s;
+        }
+        .glow-card:hover .animated-border {
+            opacity: 1; animation: borderMove 2s linear infinite;
+        }
+        @keyframes borderMove { 100% { background-position: -200% 0; } }
+
+        /* Infinite Marquee */
+        @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+        .animate-marquee { animation: marquee 30s linear infinite; }
+        
+        /* Magnetic Button Base */
+        .magnetic-btn { display: inline-block; /* Required for GSAP transform origin */ }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #000000; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+        /* Modern Dark Undercurrent (Mesh Gradient Style) */
+        .undercurrent-container {
+            position: fixed; inset: 0; z-index: 0;
+            overflow: hidden; pointer-events: none;
+            background: #000000; /* 恢复为与主题一致的极深色背景 */
+        }
+        /* Noise Texture for Premium Glass/Grain Feel */
+        /*
+        .undercurrent-container::after {
+            content: "";
+            position: absolute; inset: 0; z-index: 10;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            opacity: 0.1;
+            pointer-events: none;
+            mix-blend-mode: overlay;
+        }
+        */
+        /*
+        .wave-layer {
+            position: absolute;
+            width: 140vmax; height: 140vmax;
+            top: 50%; left: 50%;
+            border-radius: 50%;
+            filter: blur(90px);
+            opacity: 0.9;
+            will-change: transform;
+            mix-blend-mode: screen;
+        }
+        .wave-layer:nth-child(1) {
+            background: radial-gradient(circle, rgba(128, 82, 253, 0.08) 0%, rgba(128, 82, 253, 0.02) 40%, transparent 60%);
+            animation: move1 0.8s infinite alternate ease-in-out;
+        }
+        .wave-layer:nth-child(2) {
+            background: radial-gradient(circle, rgba(184, 255, 3, 0.06) 0%, rgba(184, 255, 3, 0.01) 40%, transparent 60%);
+            animation: move2 1s infinite alternate-reverse ease-in-out;
+        }
+        .wave-layer:nth-child(3) {
+            background: radial-gradient(circle, rgba(128, 82, 253, 0.04) 0%, rgba(128, 82, 253, 0.01) 40%, transparent 60%);
+            animation: move3 1.2s infinite alternate ease-in-out;
+        }
+        */
+        @keyframes move1 {
+            0% { transform: translate(calc(-50% + 15vw), calc(-50% - 15vh)) scale(1); }
+            100% { transform: translate(calc(-50% - 25vw), calc(-50% + 15vh)) scale(1.2); }
+        }
+        @keyframes move2 {
+            0% { transform: translate(calc(-50% - 20vw), calc(-50% + 20vh)) scale(1.1); }
+            100% { transform: translate(calc(-50% + 20vw), calc(-50% - 15vh)) scale(0.9); }
+        }
+        @keyframes move3 {
+            0% { transform: translate(calc(-50% + 10vw), calc(-50% + 25vh)) scale(0.9); }
+            100% { transform: translate(calc(-50% - 15vw), calc(-50% - 25vh)) scale(1.1); }
+        }
+    </style>
+</head>
+<body class="bg-bgDark text-white antialiased selection:bg-[#b8ff03]/30">
+
+    <!-- Dark Undercurrent Background -->
+    <div class="undercurrent-container">
+        <div class="undercurrent-noise"></div>
+        <!-- 
+        <div class="wave-layer"></div>
+        <div class="wave-layer"></div>
+        <div class="wave-layer"></div>
+        -->
+    </div>
+
+    <!-- Preloader -->
+    <div id="preloader" class="fixed inset-0 z-[99999] bg-[#000000] flex flex-col items-center justify-center">
+        <div class="w-16 h-16 border-2 border-transparent border-t-[#b8ff03] rounded-full animate-spin"></div>
+        <div class="mt-6 text-sm tracking-[0.3em] text-white/50 uppercase animate-pulse">Initializing Argo...</div>
+    </div>
+
+    <!-- Scroll Progress Bar -->
+    <div id="scroll-progress" class="fixed top-0 left-0 w-0 h-[2px] bg-gradient-to-r from-[#8052fd] to-[#b8ff03] shadow-[0_0_10px_rgba(184,255,3,0.8)]"></div>
+
+    <!-- Custom Mouse Cursor -->
+    <div class="cursor" id="cursor"></div>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 glass border-b border-white/5 transition-all duration-300 py-3 md:py-4">
+        <div class="max-w-7xl mx-auto px-4 md:px-6 flex justify-between items-center">
+            <img src="./logo.png" alt="Argo" class="h-16 md:h-16 w-auto cursor-hover">
+            <div class="hidden md:flex space-x-8 text-sm font-medium text-[#dadbdf]">
+                <!-- <a href="#features" class="hover:text-white transition cursor-hover" data-i18n="nav_features">核心特性</a>
+                <a href="#showcase" class="hover:text-white transition cursor-hover" data-i18n="nav_design">全息展示</a> -->
+            </div>
+            <div class="flex items-center space-x-2 md:space-x-4">
+                <button id="lang-toggle" class="magnetic-btn text-xs md:text-sm font-medium px-3 py-1 md:px-4 md:py-1.5 rounded-full border border-white/20 hover:bg-white/10 transition cursor-hover">
+                    EN
+                </button>
+                <a href="#preorder" class="magnetic-btn px-4 py-1.5 md:px-6 md:py-2 rounded-full bg-white text-[#252734] font-semibold text-xs md:text-sm transition transform cursor-hover" data-i18n="nav_preorder">
+                    立即预订
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="relative min-h-[100svh] flex flex-col items-center justify-center overflow-hidden pt-20 pb-10" id="hero">
+        <!-- Parallax & Floating Background Elements -->
+        <!--
+        <div class="orb orb-1 hero-parallax" data-speed="0.1"></div>
+        <div class="orb orb-2 hero-parallax" data-speed="-0.2"></div>
+        -->
+        
+        <div class="z-10 text-center px-4 max-w-5xl mx-auto flex-grow flex flex-col justify-center">
+            <h1 class="text-5xl sm:text-6xl md:text-8xl font-extrabold tracking-tight mb-4 md:mb-6" style="line-height: 1.1;">
+                <div class="hero-title-line overflow-hidden"><span class="inline-block" data-i18n="hero_title_1">重新定义</span></div>
+                <div class="hero-title-line overflow-hidden"><span class="inline-block text-gradient" data-i18n="hero_title_2">生命与智能的边界</span></div>
+            </h1>
+            <p class="text-base sm:text-lg md:text-2xl text-[#dadbdf] mb-8 md:mb-10 max-w-2xl mx-auto hero-subtitle px-2" data-i18n="hero_subtitle">
+                Argo不仅仅是玩具。她搭载前沿多模态大模型，能感知情绪、自主学习，是你不可或缺的灵魂伴侣。
+            </p>
+            <div class="hero-cta flex flex-col sm:flex-row justify-center items-center space-y-4 sm:space-y-0 sm:space-x-6 w-full px-6 sm:px-0">
+                <button class="magnetic-btn w-full sm:w-auto px-8 py-3 md:py-4 rounded-full bg-[#dadbdf] text-[#252734] hover:opacity-90 font-semibold text-base md:text-lg transition cursor-hover" data-i18n="btn_explore">
+                    探索未知
+                </button>
+                <button class="magnetic-btn w-full sm:w-auto px-8 py-3 md:py-4 rounded-full glass hover:bg-white/10 text-white font-semibold text-base md:text-lg transition cursor-hover" data-i18n="btn_watch_video">
+                    观看概念片 ▷
+                </button>
+            </div>
+        </div>
+        
+        <!-- Scroll Down Indicator -->
+        <div class="absolute bottom-6 md:bottom-10 left-1/2 transform -translate-x-1/2 flex flex-col items-center opacity-50 animate-bounce cursor-hover hero-cta w-full text-center">
+            <span class="text-[10px] md:text-xs tracking-widest uppercase mb-1 md:mb-2 text-[#dadbdf]" data-i18n="scroll_down">向下滑动</span>
+            <svg class="w-4 h-4 md:w-5 md:h-5 text-white mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="py-20 md:py-32 bg-[#000000] relative" id="features">
+        <div class="max-w-7xl mx-auto px-4 md:px-6">
+            <div class="text-center mb-16 md:mb-32 reveal-text">
+                <h2 class="text-3xl md:text-6xl font-bold mb-4 md:mb-6" data-i18n="features_title">感知，思考，进化。</h2>
+                <p class="text-base md:text-xl text-[#dadbdf] max-w-2xl mx-auto" data-i18n="features_subtitle">每一颗芯片都为真实情感而生。Argo 能够通过视觉和听觉深度理解你的意图。</p>
+            </div>
+            
+            <!-- Feature 1 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-16 items-center feature-row mb-20 md:mb-32">
+                <div class="order-2 md:order-1 feature-text text-center md:text-left">
+                    <h3 class="text-2xl md:text-3xl font-bold mb-3 md:mb-4 text-gradient-2" data-i18n="f1_title">毫秒级微表情捕捉</h3>
+                    <p class="text-sm md:text-lg text-[#dadbdf] leading-relaxed" data-i18n="f1_desc">内置高精度深度摄像头，以每秒60帧的速度捕捉你的面部细微变化。无论是喜悦还是失落，Argo 都能感同身受，并给出最恰当的反馈。</p>
+                </div>
+                <div class="order-1 md:order-2 feature-img tilt-card h-64 md:h-80 glass glow-card rounded-3xl flex items-center justify-center relative cursor-hover shadow-2xl">
+                    <div class="animated-border"></div>
+                    <div class="absolute w-24 h-24 md:w-32 md:h-32 bg-emerald-500/20 rounded-full blur-2xl md:blur-3xl z-0"></div>
+                    <span class="text-5xl md:text-7xl drop-shadow-2xl tilt-icon z-10">👁️</span>
+                </div>
+            </div>
+
+            <!-- Feature 2 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-16 items-center feature-row mb-20 md:mb-32">
+                <div class="feature-img tilt-card h-64 md:h-80 glass glow-card rounded-3xl flex items-center justify-center relative cursor-hover shadow-2xl">
+                    <div class="animated-border"></div>
+                    <div class="absolute w-24 h-24 md:w-32 md:h-32 bg-purple-500/20 rounded-full blur-2xl md:blur-3xl z-0"></div>
+                    <span class="text-5xl md:text-7xl drop-shadow-2xl tilt-icon z-10">🧠</span>
+                </div>
+                <div class="feature-text text-center md:text-left mt-6 md:mt-0">
+                    <h3 class="text-2xl md:text-3xl font-bold mb-3 md:mb-4 text-gradient" data-i18n="f2_title">永不停止的学习引擎</h3>
+                    <p class="text-sm md:text-lg text-[#dadbdf] leading-relaxed" data-i18n="f2_desc">依托云端万亿参数大模型，Argo 的知识库实时更新。从睡前故事到量子力学，她能回答你的一切好奇，并根据你的喜好不断进化性格。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Apple-Style Scroll Text Reveal Section -->
+    <section class="min-h-[70vh] md:min-h-screen bg-[#000000] flex items-center justify-center text-center px-4 md:px-6 relative sticky-section py-20 md:py-32">
+        <h2 class="text-3xl sm:text-5xl md:text-7xl lg:text-8xl font-bold leading-tight max-w-5xl mx-auto text-white/10" id="reveal-heading">
+            <span class="reveal-word inline-block">不仅仅是</span>
+            <span class="reveal-word inline-block">人工智能，</span>
+            <br class="hidden sm:block">
+            <span class="reveal-word inline-block">更是你的</span>
+            <span class="reveal-word inline-block text-[#b8ff03]">家人。</span>
+        </h2>
+    </section>
+
+    <!-- Footer / CTA -->
+    <footer class="py-16 md:py-24 relative overflow-hidden glass border-t border-white/10 mt-10 md:mt-20" id="preorder">
+        <!-- Background Glow -->
+        <!-- <div class="orb orb-1 footer-parallax" style="bottom: -100px; top: auto; right: 0; left: auto; opacity: 0.2;" data-speed="-0.3"></div> -->
+        
+        <div class="max-w-4xl mx-auto text-center px-4 md:px-6 z-10 relative cta-content">
+            <h2 class="text-3xl md:text-5xl lg:text-6xl font-bold mb-4 md:mb-8" data-i18n="cta_title">未来已来，即刻拥有。</h2>
+            <p class="text-sm md:text-xl text-[#dadbdf] mb-8 md:mb-12" data-i18n="cta_desc">首批限量发售 10,000 台。预定即享创世版专属刻字服务及终身免费云端升级。</p>
+            <button class="magnetic-btn w-full sm:w-auto px-8 py-4 md:px-10 md:py-5 rounded-full bg-white text-[#252734] font-bold text-lg md:text-xl transition shadow-[0_0_30px_rgba(255,255,255,0.2)] md:shadow-[0_0_40px_rgba(255,255,255,0.3)] cursor-hover" data-i18n="btn_preorder_large">
+                支付定金 ¥999
+            </button>
+            <p class="mt-4 md:mt-6 text-xs md:text-sm text-[#dadbdf]" data-i18n="cta_note">预计 2024 年 Q4 开始发货</p>
+        </div>
+        
+        <div class="max-w-7xl mx-auto px-4 md:px-6 mt-20 md:mt-32 flex flex-col md:flex-row justify-between items-center text-xs md:text-sm text-[#dadbdf] border-t border-white/10 pt-6 md:pt-8 relative z-10 footer-bottom">
+            <div data-i18n="footer_copy" class="mb-4 md:mb-0 text-center md:text-left">© 2024 Argo AI Inc. 保留所有权利。</div>
+            <div class="flex space-x-4 md:space-x-6">
+                <a href="#" class="hover:text-white transition cursor-hover" data-i18n="footer_privacy">隐私政策</a>
+                <a href="#" class="hover:text-white transition cursor-hover" data-i18n="footer_terms">服务条款</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Interactive Scripts -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                // Device Check
+                const isTouchDevice = (('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (navigator.msMaxTouchPoints > 0));
+
+                // -------------------------------------------------------------------
+                // 0. Preloader & Scroll Progress
+                // -------------------------------------------------------------------
+                const preloader = document.getElementById('preloader');
+                const scrollProgress = document.getElementById('scroll-progress');
+                
+                // Remove preloader after a short delay to simulate initialization
+                setTimeout(() => {
+                    preloader.style.opacity = '0';
+                    preloader.style.visibility = 'hidden';
+                    if (window.heroTl) window.heroTl.play(); // Play hero animation after load
+                }, 800);
+
+                // -------------------------------------------------------------------
+                // 1. i18n Localization Engine
+                // -------------------------------------------------------------------
+                const translations = {
+                    'zh-Hans': {
+                        page_title: 'Argo - 你的下一代AI伙伴',
+                        nav_features: '核心特性', nav_design: '全息展示', nav_preorder: '立即预订',
+                        hero_title_1: 'Argo Skills', hero_title_2: '每一台 AI PC，都是一艘行业智慧之船',
+                        hero_subtitle: '源自希腊神话中载众英雄远征的 Argo 号，Argo Skills 将行业 Know-how、微调小模型与 Agent 工作流装载进本地 AI PC。选择你的 Skills，组建你的 AI Crew，让企业智能体开机即用，驶向真实业务场景。',
+                        btn_explore: '探索Skills', btn_watch_video: '预约Demo ▷', scroll_down: '向下滑动',
+                        interactive_hologram: '全息交互内核',
+                        features_title: '感知，思考，进化。', features_subtitle: '每一颗芯片都为真实情感而生。Argo 能够通过视觉和听觉深度理解你的意图。',
+                        f1_title: '毫秒级微表情捕捉', f1_desc: '内置高精度深度摄像头，以每秒60帧的速度捕捉你的面部细微变化。无论是喜悦还是失落，Argo 都能感同身受，并给出最恰当的反馈。',
+                        f2_title: '永不停止的学习引擎', f2_desc: '依托云端万亿参数大模型，Argo 的知识库实时更新。从睡前故事到量子力学，她能回答你的一切好奇，并根据你的喜好不断进化性格。',
+                        cta_title: '未来已来，即刻拥有。', cta_desc: '首批限量发售 10,000 台。预定即享创世版专属刻字服务及终身免费云端升级。',
+                        btn_preorder_large: '支付定金 ¥999', cta_note: '预计 2024 年 Q4 开始发货',
+                        footer_copy: '© 2024 Argo AI Inc. 保留所有权利。', footer_privacy: '隐私政策', footer_terms: '服务条款',
+                        m1: '神经网络', m2: '深度学习', m3: '情感计算', m4: '多模态感知', m5: '自主进化'
+                    },
+                    'en': {
+                        page_title: 'Argo - Your Next-Gen AI',
+                        nav_features: 'Features', nav_design: 'Hologram', nav_preorder: 'Pre-order',
+                        hero_title_1: 'Argo Skills', hero_title_2: 'Industry intelligence, on board.',
+                        hero_subtitle: 'Inspired by Argo, the mythical vessel that carried heroes on their expedition, Argo Skills loads industry know-how, fine-tuned small models, and agent workflows onto local AI PCs.Choose your skills. Build your AI crew. Deploy intelligence where real work happens.',
+                        btn_explore: 'Explore Skills', btn_watch_video: ' Book a Demo ▷', scroll_down: 'Scroll Down',
+                        interactive_hologram: 'Holographic Core',
+                        features_title: 'Perceive, Think, Evolve.', features_subtitle: 'Every chip is built for genuine emotion. Argo understands your intent through sight and sound.',
+                        f1_title: 'Micro-expression Capture', f1_desc: 'Equipped with a high-precision depth camera, capturing subtle facial changes at 60fps. Joy or sorrow, Argo feels it and responds perfectly.',
+                        f2_title: 'Unstoppable Learning Engine', f2_desc: 'Backed by trillion-parameter cloud models, Argo updates in real-time. From bedtime stories to quantum physics, she answers everything.',
+                        cta_title: 'The Future is Here.', cta_desc: 'Limited first run of 10,000 units. Pre-order for Founder Edition custom engraving and lifetime free cloud upgrades.',
+                        btn_preorder_large: 'Deposit $149', cta_note: 'Expected shipping Q4 2024',
+                        footer_copy: '© 2024 Argo AI Inc. All rights reserved.', footer_privacy: 'Privacy Policy', footer_terms: 'Terms of Service',
+                        m1: 'Neural Networks', m2: 'Deep Learning', m3: 'Emotional Intelligence', m4: 'Multimodal AI', m5: 'Autonomous Evolution'
+                    }
+                };
+
+                let currentLang = 'zh-Hans';
+                const langToggleBtn = document.getElementById('lang-toggle');
+
+                function setLanguage(lang) {
+                    currentLang = lang;
+                    localStorage.setItem('argo_lang', lang);
+                    document.documentElement.lang = lang;
+                    langToggleBtn.innerText = lang === 'zh-Hans' ? 'EN' : '中';
+                    
+                    document.querySelectorAll('[data-i18n]').forEach(el => {
+                        const key = el.getAttribute('data-i18n');
+                        if (translations[lang][key]) {
+                            if (el.tagName === 'TITLE') document.title = translations[lang][key];
+                            else el.innerHTML = translations[lang][key];
+                        }
+                    });
+
+                    const revealHeading = document.getElementById('reveal-heading');
+                    if (revealHeading) {
+                        if (lang === 'en') {
+                            revealHeading.innerHTML = `
+                                <span class="reveal-word inline-block">More than</span>
+                                <span class="reveal-word inline-block">artificial intelligence,</span>
+                                <br class="hidden sm:block">
+                                <span class="reveal-word inline-block">she is</span>
+                                <span class="reveal-word inline-block text-[#b8ff03]">family.</span>
+                            `;
+                        } else {
+                            revealHeading.innerHTML = `
+                                <span class="reveal-word inline-block">不仅仅是</span>
+                                <span class="reveal-word inline-block">人工智能，</span>
+                                <br class="hidden sm:block">
+                                <span class="reveal-word inline-block">更是你的</span>
+                                <span class="reveal-word inline-block text-[#b8ff03]">家人。</span>
+                            `;
+                        }
+                    }
+                    if (typeof initTextReveal === 'function') initTextReveal();
+                }
+
+                if (langToggleBtn) {
+                    langToggleBtn.addEventListener('click', () => {
+                        const newLang = currentLang === 'zh-Hans' ? 'en' : 'zh-Hans';
+                        // Removed full-page GSAP fade for instant, lag-free language switching
+                        setLanguage(newLang);
+                    });
+                }
+
+                // -------------------------------------------------------------------
+                // 2. Custom Interactions (Cursor, Magnetic Buttons, Glow Cards)
+                // -------------------------------------------------------------------
+                if (!isTouchDevice) {
+                    // Custom Cursor
+                    const cursor = document.getElementById('cursor');
+                    if (cursor) {
+                        document.addEventListener('mousemove', (e) => {
+                            cursor.style.setProperty('--cx', e.clientX + 'px');
+                            cursor.style.setProperty('--cy', e.clientY + 'px');
+                        });
+                        document.querySelectorAll('.cursor-hover, a, button').forEach(el => {
+                            el.addEventListener('mouseenter', () => cursor.classList.add('hovering'));
+                            el.addEventListener('mouseleave', () => cursor.classList.remove('hovering'));
+                        });
+                    }
+
+                    // Magnetic Buttons
+                    document.querySelectorAll('.magnetic-btn').forEach(btn => {
+                        btn.addEventListener('mousemove', (e) => {
+                            const rect = btn.getBoundingClientRect();
+                            const x = (e.clientX - rect.left - rect.width / 2) * 0.3;
+                            const y = (e.clientY - rect.top - rect.height / 2) * 0.3;
+                            gsap.to(btn, { x, y, duration: 0.3, ease: "power2.out" });
+                        });
+                        btn.addEventListener('mouseleave', () => {
+                            gsap.to(btn, { x: 0, y: 0, duration: 0.7, ease: "elastic.out(1, 0.3)" });
+                        });
+                    });
+
+                    // Glow Cards Mouse Tracking
+                    document.querySelectorAll('.glow-card').forEach(card => {
+                        card.addEventListener('mousemove', e => {
+                            const rect = card.getBoundingClientRect();
+                            card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+                            card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+                        });
+                    });
+                }
+
+                // -------------------------------------------------------------------
+                // 3. Advanced GSAP Animations
+                // -------------------------------------------------------------------
+                if (typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
+                    gsap.registerPlugin(ScrollTrigger);
+
+                    // Scroll Progress using GSAP
+                    if (scrollProgress) {
+                        gsap.to(scrollProgress, {
+                            scaleX: 1,
+                            ease: "none",
+                            scrollTrigger: {
+                                scrub: true
+                            }
+                        });
+                    }
+
+                    // Ambient Floating Orbs
+                    gsap.utils.toArray('.orb').forEach(orb => {
+                        gsap.to(orb, {
+                            x: "random(-40, 40)", y: "random(-40, 40)",
+                            duration: "random(4, 7)", ease: "sine.inOut",
+                            repeat: -1, yoyo: true
+                        });
+                    });
+
+                    // Hero Entry (Paused until preloader finishes)
+                    window.heroTl = gsap.timeline({ paused: true });
+                    window.heroTl.from(".hero-title-line span", { 
+                        yPercent: 100, filter: "blur(10px)", opacity: 0, 
+                        duration: 1, stagger: 0.2, ease: "power4.out" 
+                    })
+                    .from(".hero-subtitle", { y: 20, opacity: 0, duration: 0.8, ease: "power2.out" }, "-=0.6")
+                    .from(".hero-cta", { y: 20, opacity: 0, duration: 0.8, ease: "power2.out" }, "-=0.6");
+
+                    // Hero Parallax
+                    gsap.utils.toArray('.hero-parallax').forEach(layer => {
+                        const speed = layer.getAttribute('data-speed');
+                        gsap.to(layer, {
+                            y: () => (ScrollTrigger.maxScroll(window) * speed),
+                            ease: "none",
+                            scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: true }
+                        });
+                    });
+
+                    // Feature Elements Reveal (Staggered slide up & fade in)
+                    gsap.from(".reveal-text > *", {
+                        y: 50, opacity: 0, duration: 1, stagger: 0.2,
+                        scrollTrigger: { trigger: "#features", start: "top 80%", ease: "power3.out" }
+                    });
+
+                    // Feature Cards Reveal
+                    gsap.utils.toArray('.feature-row').forEach((row, i) => {
+                        const isLeft = i % 2 === 0;
+                        const text = row.querySelector('.feature-text');
+                        const img = row.querySelector('.feature-img');
+
+                        gsap.from(text, {
+                            x: window.innerWidth < 768 ? 0 : (isLeft ? -40 : 40),
+                            y: window.innerWidth < 768 ? 40 : 0,
+                            opacity: 0, duration: 1,
+                            scrollTrigger: { trigger: row, start: "top 80%", ease: "power3.out" }
+                        });
+
+                        gsap.from(img, {
+                            x: window.innerWidth < 768 ? 0 : (isLeft ? 40 : -40),
+                            y: window.innerWidth < 768 ? 40 : 0,
+                            scale: 0.9, opacity: 0, duration: 1, rotationY: isLeft ? -10 : 10,
+                            scrollTrigger: { trigger: row, start: "top 80%", ease: "power3.out" }
+                        });
+                    });
+
+                    // Footer CTA Reveal & Parallax
+                    gsap.from(".cta-content > *", {
+                        y: 40, opacity: 0, duration: 1, stagger: 0.15,
+                        scrollTrigger: { trigger: "#preorder", start: "top 85%", ease: "power3.out" }
+                    });
+                    
+                    gsap.from(".footer-bottom", {
+                        y: 20, opacity: 0, duration: 1, delay: 0.3,
+                        scrollTrigger: { trigger: "#preorder", start: "top 85%", ease: "power3.out" }
+                    });
+
+                    gsap.utils.toArray('.footer-parallax').forEach(layer => {
+                        const speed = layer.getAttribute('data-speed');
+                        gsap.to(layer, {
+                            y: () => (ScrollTrigger.maxScroll(window) * speed),
+                            ease: "none",
+                            scrollTrigger: { trigger: "#preorder", start: "top bottom", end: "bottom bottom", scrub: true }
+                        });
+                    });
+
+                    // Apple-Style Text Reveal with slight Y translation
+                    window.textRevealTrigger = null;
+                    window.initTextReveal = function() {
+                        if (window.textRevealTrigger) window.textRevealTrigger.kill();
+                        const words = document.querySelectorAll('.reveal-word');
+                        if (!words.length) return;
+
+                        gsap.set(words, { color: "rgba(255,255,255,0.1)", y: 20 });
+                        window.textRevealTrigger = ScrollTrigger.create({
+                            trigger: ".sticky-section", start: "top 60%", end: "bottom 70%", scrub: true,
+                            animation: gsap.to(words, { color: "rgba(255,255,255,1)", y: 0, stagger: 0.1, ease: "none" })
+                        });
+                    }
+                }
+
+                // 3D Tilt Effect & Inner Parallax
+                if (!isTouchDevice) {
+                    const tiltCards = document.querySelectorAll('.tilt-card');
+                    tiltCards.forEach(card => {
+                        const icon = card.querySelector('.tilt-icon');
+                        card.addEventListener('mousemove', (e) => {
+                            const rect = card.getBoundingClientRect();
+                            const x = e.clientX - rect.left; const y = e.clientY - rect.top;
+                            const centerX = rect.width / 2; const centerY = rect.height / 2;
+                            const rotateX = ((y - centerY) / centerY) * -12; 
+                            const rotateY = ((x - centerX) / centerX) * 12;
+                            
+                            card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                            if (icon) icon.style.transform = `translateZ(50px) translateX(${-rotateY}px) translateY(${-rotateX}px)`;
+                        });
+                        
+                        card.addEventListener('mouseleave', () => {
+                            card.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
+                            card.style.transition = 'transform 0.5s ease';
+                            if (icon) {
+                                icon.style.transform = `translateZ(50px) translateX(0px) translateY(0px)`;
+                                icon.style.transition = 'transform 0.5s ease';
+                            }
+                        });
+                        
+                        card.addEventListener('mouseenter', () => {
+                            card.style.transition = 'none';
+                            if (icon) icon.style.transition = 'none';
+                        });
+                    });
+                }
+
+                // Initialize Language and Texts
+                const savedLang = localStorage.getItem('argo_lang') || 'zh-Hans';
+                setLanguage(savedLang);
+                
+                // If body was hidden to prevent language flash, make it visible now
+                document.body.style.visibility = 'visible';
+
+            } catch (error) {
+                console.error("Initialization error:", error);
+            }
+        });
+    </script>
+</body>
+</html>
